@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PDF.js Script标签测试</title>
+</head>
+<body>
+  <h1>PDF.js Script标签测试</h1>
+  <button id="loadPdf">加载并渲染PDF</button>
+  <div id="result"></div>
+  <canvas id="pdfCanvas"></canvas>
+
+  <script src="../../build/generic/build/pdf.js"></script>
+  <script>
+    document.getElementById('loadPdf').addEventListener('click', async () => {
+      const resultDiv = document.getElementById('result');
+      const canvas = document.getElementById('pdfCanvas');
+      
+      try {
+        resultDiv.innerHTML = '设置Worker路径...';
+        
+        // 设置worker路径
+        pdfjsLib.GlobalWorkerOptions.workerSrc = '../../build/generic/build/pdf.worker.js';
+        
+        resultDiv.innerHTML = '正在加载PDF文档...';
+        
+        // 加载PDF
+        const loadingTask = pdfjsLib.getDocument('./helloworld.pdf');
+        const pdf = await loadingTask.promise;
+        
+        resultDiv.innerHTML = `PDF加载成功，共 ${pdf.numPages} 页。正在渲染第1页...`;
+        
+        // 渲染第一页
+        const page = await pdf.getPage(1);
+        const viewport = page.getViewport({ scale: 1.5 });
+        
+        const context = canvas.getContext('2d');
+        canvas.height = viewport.height;
+        canvas.width = viewport.width;
+        
+        const renderContext = {
+          canvasContext: context,
+          viewport: viewport
+        };
+        
+        await page.render(renderContext).promise;
+        
+        resultDiv.innerHTML = '第1页渲染成功！';
+      } catch (error) {
+        console.error('错误详情:', error);
+        resultDiv.innerHTML = `错误: ${error.message}`;
+      }
+    });
+  </script>
+</body>
+</html>

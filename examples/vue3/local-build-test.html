@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF.js 本地构建测试</title>
+</head>
+<body>
+    <h1>PDF.js 本地构建测试</h1>
+    <button id="loadPdf">加载并渲染PDF</button>
+    <div id="result"></div>
+    <canvas id="pdfCanvas"></canvas>
+
+    <script>
+        // 动态加载PDF.js
+        const script = document.createElement('script');
+        script.src = '../../build/dist/build/pdf.min.mjs';
+        script.type = 'module';
+        script.onload = function() {
+            document.getElementById('result').innerHTML = 'PDF.js加载成功';
+            document.getElementById('loadPdf').disabled = false;
+        };
+        script.onerror = function() {
+            document.getElementById('result').innerHTML = 'PDF.js加载失败';
+            document.getElementById('loadPdf').disabled = true;
+        };
+        document.head.appendChild(script);
+        
+        document.getElementById('loadPdf').addEventListener('click', async function() {
+            const resultDiv = document.getElementById('result');
+            const canvas = document.getElementById('pdfCanvas');
+            
+            try {
+                resultDiv.innerHTML = '正在导入PDF.js...';
+                
+                // 导入PDF.js
+                const pdfjsLib = await import('../../build/dist/build/pdf.min.mjs');
+                
+                // 设置worker路径
+                pdfjsLib.GlobalWorkerOptions.workerSrc = '../../build/dist/build/pdf.worker.min.mjs';
+                
+                resultDiv.innerHTML = '正在加载PDF文档...';
+                
+                // 加载PDF
+                const loadingTask = pdfjsLib.getDocument('./helloworld.pdf');
+                const pdf = await loadingTask.promise;
+                
+                resultDiv.innerHTML = `PDF加载成功，共 ${pdf.numPages} 页。正在渲染第1页...`;
+                
+                // 渲染第一页
+                const page = await pdf.getPage(1);
+                const viewport = page.getViewport({ scale: 1.5 });
+                
+                const context = canvas.getContext('2d');
+                canvas.height = viewport.height;
+                canvas.width = viewport.width;
+                
+                const renderContext = {
+                    canvasContext: context,
+                    viewport: viewport
+                };
+                
+                await page.render(renderContext).promise;
+                
+                resultDiv.innerHTML = '第1页渲染成功！';
+            } catch (error) {
+                console.error('错误详情:', error);
+                resultDiv.innerHTML = `错误: ${error.message}`;
+            }
+        });
+        
+        // 默认禁用按钮
+        document.getElementById('loadPdf').disabled = true;
+    </script>
+</body>
+</html>

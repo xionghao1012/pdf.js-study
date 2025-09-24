@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF.js Script标签测试</title>
+</head>
+<body>
+    <h1>PDF.js Script标签测试</h1>
+    <button id="loadPdf">加载并渲染PDF</button>
+    <div id="result"></div>
+    <canvas id="pdfCanvas"></canvas>
+
+    <!-- 使用node_modules中的PDF.js -->
+    <script src="../../node_modules/pdfjs-dist/build/pdf.min.mjs" type="module"></script>
+    <script>
+        document.getElementById('loadPdf').addEventListener('click', async function() {
+            const resultDiv = document.getElementById('result');
+            const canvas = document.getElementById('pdfCanvas');
+            
+            try {
+                resultDiv.innerHTML = '正在检查PDF.js...';
+                
+                // 检查PDF.js是否已加载
+                if (typeof pdfjsLib === 'undefined') {
+                    resultDiv.innerHTML = 'PDF.js未正确加载';
+                    return;
+                }
+                
+                // 设置worker路径
+                pdfjsLib.GlobalWorkerOptions.workerSrc = '../../node_modules/pdfjs-dist/build/pdf.worker.min.mjs';
+                
+                resultDiv.innerHTML = '正在加载PDF文档...';
+                
+                // 加载PDF
+                const loadingTask = pdfjsLib.getDocument('./helloworld.pdf');
+                const pdf = await loadingTask.promise;
+                
+                resultDiv.innerHTML = `PDF加载成功，共 ${pdf.numPages} 页。正在渲染第1页...`;
+                
+                // 渲染第一页
+                const page = await pdf.getPage(1);
+                const viewport = page.getViewport({ scale: 1.5 });
+                
+                const context = canvas.getContext('2d');
+                canvas.height = viewport.height;
+                canvas.width = viewport.width;
+                
+                const renderContext = {
+                    canvasContext: context,
+                    viewport: viewport
+                };
+                
+                await page.render(renderContext).promise;
+                
+                resultDiv.innerHTML = '第1页渲染成功！';
+            } catch (error) {
+                console.error('错误详情:', error);
+                resultDiv.innerHTML = `错误: ${error.message}`;
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF.js 传统方式测试</title>
+</head>
+<body>
+    <h1>PDF.js 传统方式测试</h1>
+    <button id="loadPdf">加载并渲染PDF</button>
+    <div id="result"></div>
+    <canvas id="pdfCanvas"></canvas>
+
+    <script>
+        // 创建script标签动态加载PDF.js
+        const script = document.createElement('script');
+        script.src = '../../node_modules/pdfjs-dist/build/pdf.min.js';
+        script.onload = function() {
+            document.getElementById('result').innerHTML = 'PDF.js加载成功';
+            document.getElementById('loadPdf').disabled = false;
+        };
+        script.onerror = function() {
+            document.getElementById('result').innerHTML = 'PDF.js加载失败，请确保已运行npm install pdfjs-dist';
+            // 尝试使用本地构建版本
+            const localScript = document.createElement('script');
+            localScript.src = '../../build/generic/build/pdf.js';
+            localScript.onload = function() {
+                document.getElementById('result').innerHTML = '本地PDF.js加载成功';
+                document.getElementById('loadPdf').disabled = false;
+            };
+            localScript.onerror = function() {
+                document.getElementById('result').innerHTML = '所有PDF.js加载方式都失败了';
+                document.getElementById('loadPdf').disabled = true;
+            };
+            document.head.appendChild(localScript);
+        };
+        document.head.appendChild(script);
+        
+        document.getElementById('loadPdf').addEventListener('click', async function() {
+            const resultDiv = document.getElementById('result');
+            const canvas = document.getElementById('pdfCanvas');
+            
+            try {
+                resultDiv.innerHTML = '正在加载PDF文档...';
+                
+                // 检查使用哪种方式导入
+                if (typeof pdfjsLib !== 'undefined') {
+                    // 使用传统方式
+                    pdfjsLib.GlobalWorkerOptions.workerSrc = '../../node_modules/pdfjs-dist/build/pdf.worker.min.js';
+                    const loadingTask = pdfjsLib.getDocument('./helloworld.pdf');
+                    const pdf = await loadingTask.promise;
+                    
+                    resultDiv.innerHTML = `PDF加载成功，共 ${pdf.numPages} 页。正在渲染第1页...`;
+                    
+                    const page = await pdf.getPage(1);
+                    const viewport = page.getViewport({ scale: 1.5 });
+                    
+                    const context = canvas.getContext('2d');
+                    canvas.height = viewport.height;
+                    canvas.width = viewport.width;
+                    
+                    const renderContext = {
+                        canvasContext: context,
+                        viewport: viewport
+                    };
+                    
+                    await page.render(renderContext).promise;
+                    
+                    resultDiv.innerHTML = '第1页渲染成功！';
+                } else {
+                    // 尝试使用ES模块方式
+                    resultDiv.innerHTML = '尝试使用ES模块方式...';
+                    try {
+                        const pdfjsLib = await import('../../build/generic/build/pdf.mjs');
+                        pdfjsLib.GlobalWorkerOptions.workerSrc = '../../build/generic/build/pdf.worker.mjs';
+                        
+                        const loadingTask = pdfjsLib.getDocument('./helloworld.pdf');
+                        const pdf = await loadingTask.promise;
+                        
+                        resultDiv.innerHTML = `PDF加载成功，共 ${pdf.numPages} 页。正在渲染第1页...`;
+                        
+                        const page = await pdf.getPage(1);
+                        const viewport = page.getViewport({ scale: 1.5 });
+                        
+                        const context = canvas.getContext('2d');
+                        canvas.height = viewport.height;
+                        canvas.width = viewport.width;
+                        
+                        const renderContext = {
+                            canvasContext: context,
+                            viewport: viewport
+                        };
+                        
+                        await page.render(renderContext).promise;
+                        
+                        resultDiv.innerHTML = '第1页渲染成功！';
+                    } catch (esError) {
+                        console.error('ES模块方式失败:', esError);
+                        resultDiv.innerHTML = `ES模块方式失败: ${esError.message}`;
+                    }
+                }
+            } catch (error) {
+                console.error('错误详情:', error);
+                resultDiv.innerHTML = `错误: ${error.message}`;
+            }
+        });
+        
+        // 默认禁用按钮
+        document.getElementById('loadPdf').disabled = true;
+    </script>
+</body>
+</html>

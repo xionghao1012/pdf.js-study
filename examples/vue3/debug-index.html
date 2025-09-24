@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PDF.js Vue3 调试示例</title>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+</head>
+<body>
+  <div id="app">
+    <h1>PDF.js Vue3 调试示例</h1>
+    <div v-if="loading">正在加载PDF.js...</div>
+    <div v-else-if="pdfjsError">{{ pdfjsError }}</div>
+    <div v-else>
+      <button @click="loadPdf">加载PDF</button>
+      <div v-if="pdfDoc">
+        <p>PDF已加载，共 {{ pageCount }} 页</p>
+        <button @click="renderFirstPage">渲染第一页</button>
+        <div ref="canvasContainer"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    const { createApp, ref, onMounted } = Vue;
+    
+    const app = createApp({
+      setup() {
+        const loading = ref(true);
+        const pdfjsError = ref(null);
+        const pdfDoc = ref(null);
+        const pageCount = ref(0);
+        const canvasContainer = ref(null);
+        
+        onMounted(async () => {
+          try {
+            // 先不加载，改为按钮触发加载
+            loading.value = false;
+          } catch (error) {
+            console.error('加载PDF.js失败:', error);
+            pdfjsError.value = '加载PDF.js失败: ' + error.message;
+            loading.value = false;
+          }
+        });
+        
+        const loadPdf = async () => {
+          try {
+            console.log('开始导入PDF.js库...');
+            const pdfjsLib = await import('../../build/generic/build/pdf.mjs');
+            console.log('PDF.js库导入完成');
+            
+            // 设置worker路径
+            pdfjsLib.GlobalWorkerOptions.workerSrc = '../../build/generic/build/pdf.worker.mjs';
+            console.log('Worker路径设置完成');
+            
+            console.log('开始加载PDF文档...');
+            const loadingTask = pdfjsLib.getDocument('./helloworld.pdf');
+            const pdf = await loadingTask.promise;
+            pdfDoc.value = pdf;
+            pageCount.value = pdf.numPages;
+            console.log('PDF加载完成，共', pdf.numPages, '页');
+          } catch (error) {
+            console.error('加载PDF失败:', error);
+            pdfjsError.value = '加载PDF失败: ' + error.message;
+          }
+        };
+        
+        const renderFirstPage = async () => {
+          if (!pdfDoc.value) {
+            console.error('PDF文档未加载');
+            return;
+          }
+          
+          try {
+            console.log('开始获取第1页...');
+            const page = await pdfDoc.value.getPage(1);
+            console.log('第1页获取完成');
+            
+            const viewport = page.getViewport({ scale: 1.5 });
+            console.log('视口计算完成:', viewport);
+            
+            // 创建canvas
+            const canvas = document.createElement('canvas');
+            const context = canvas.getContext('2d');
+            canvas.height = viewport.height;
+            canvas.width = viewport.width;
+            console.log('Canvas创建完成');
+            
+            // 渲染
+            const renderContext = {
+              canvasContext: context,
+              viewport: viewport
+            };
+            
+            console.log('开始渲染页面...');
+            await page.render(renderContext).promise;
+            console.log('页面渲染完成');
+            
+            canvasContainer.value.innerHTML = '';
+            canvasContainer.value.appendChild(canvas);
+          } catch (error) {
+            console.error('渲染页面失败:', error);
+            pdfjsError.value = '渲染页面失败: ' + error.message;
+          }
+        };
+        
+        return {
+          loading,
+          pdfjsError,
+          pdfDoc,
+          pageCount,
+          canvasContainer,
+          loadPdf,
+          renderFirstPage
+        };
+      }
+    });
+    
+    app.mount('#app');
+  </script>
+</body>
+</html>

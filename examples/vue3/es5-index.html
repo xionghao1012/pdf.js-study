@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PDF.js Vue3 ES5 示例</title>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+  <style>
+    .pdf-viewer {
+      margin: 20px 0;
+    }
+    canvas {
+      border: 1px solid #ccc;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <h1>PDF.js Vue3 ES5 示例</h1>
+    <div class="pdf-viewer">
+      <canvas ref="pdfCanvas"></canvas>
+    </div>
+    <div v-if="loading">加载中...</div>
+    <div v-else-if="error">错误: {{ error }}</div>
+    <div v-else>
+      <p>页面 {{ currentPage }} / {{ pageCount }}</p>
+      <button @click="prevPage" :disabled="currentPage <= 1">上一页</button>
+      <button @click="nextPage" :disabled="currentPage >= pageCount">下一页</button>
+    </div>
+  </div>
+
+  <script>
+    const { createApp, ref, onMounted } = Vue;
+    
+    const app = createApp({
+      setup() {
+        const pdfCanvas = ref(null);
+        const loading = ref(false);
+        const error = ref(null);
+        const currentPage = ref(1);
+        const pageCount = ref(0);
+        
+        let pdfDoc = null;
+        
+        // 动态加载PDF.js ES5版本
+        const loadPdfJs = async () => {
+          return new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = '../../build/generic/build/pdf.js';
+            script.onload = resolve;
+            script.onerror = reject;
+            document.head.appendChild(script);
+          });
+        };
+        
+        const loadPdf = async () => {
+          loading.value = true;
+          error.value = null;
+          
+          try {
+            // 确保PDF.js已加载
+            if (typeof pdfjsLib === 'undefined') {
+              await loadPdfJs();
+            }
+            
+            // 设置worker路径
+            pdfjsLib.GlobalWorkerOptions.workerSrc = '../../build/generic/build/pdf.worker.js';
+            
+            const loadingTask = pdfjsLib.getDocument('./helloworld.pdf');
+            pdfDoc = await loadingTask.promise;
+            pageCount.value = pdfDoc.numPages;
+            
+            await renderPage(currentPage.value);
+          } catch (err) {
+            console.error('加载PDF失败:', err);
+            error.value = err.message;
+          } finally {
+            loading.value = false;
+          }
+        };
+        
+        const renderPage = async (pageNum) => {
+          if (!pdfDoc) return;
+          
+          try {
+            const page = await pdfDoc.getPage(pageNum);
+            const viewport = page.getViewport({ scale: 1.5 });
+            
+            const canvas = pdfCanvas.value;
+            const context = canvas.getContext('2d');
+            canvas.height = viewport.height;
+            canvas.width = viewport.width;
+            
+            const renderContext = {
+              canvasContext: context,
+              viewport: viewport
+            };
+            
+            await page.render(renderContext).promise;
+          } catch (err) {
+            console.error('渲染页面失败:', err);
+            error.value = err.message;
+          }
+        };
+        
+        const prevPage = () => {
+          if (currentPage.value <= 1) return;
+          currentPage.value--;
+          renderPage(currentPage.value);
+        };
+        
+        const nextPage = () => {
+          if (currentPage.value >= pageCount.value) return;
+          currentPage.value++;
+          renderPage(currentPage.value);
+        };
+        
+        onMounted(() => {
+          // 延迟加载PDF以确保Vue完全初始化
+          setTimeout(() => {
+            loadPdf();
+          }, 100);
+        });
+        
+        return {
+          pdfCanvas,
+          loading,
+          error,
+          currentPage,
+          pageCount,
+          prevPage,
+          nextPage
+        };
+      }
+    });
+    
+    app.mount('#app');
+  </script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PDF.js Vue3 示例</title>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+</head>
+<body>
+  <div id="app">
+    <h1>PDF.js Vue3 集成示例</h1>
+    <pdf-viewer src="../../web/compressed.tracemonkey-pldi-09.pdf"></pdf-viewer>
+  </div>
+
+  <script type="module">
+    const { createApp } = Vue;
+
+    // 动态导入PDF查看器组件
+    import('./pdf-viewer.vue').then((module) => {
+      const PdfViewer = module.default;
+
+      const app = createApp({
+        components: {
+          PdfViewer
+        }
+      });
+
+      app.mount('#app');
+    }).catch((error) => {
+      console.error('加载组件失败:', error);
+    });
+  </script>
+</body>
+</html>

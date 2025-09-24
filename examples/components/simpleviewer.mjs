@@ -89,6 +89,7 @@ const loadingTask = pdfjsLib.getDocument({
   enableXfa: ENABLE_XFA,
 });
 
+
 const pdfDocument = await loadingTask.promise;
 // Document loaded, specifying document for the viewer and
 // the (optional) linkService.

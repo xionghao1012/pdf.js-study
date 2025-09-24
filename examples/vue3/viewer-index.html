@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PDF.js Vue3 Viewer 示例</title>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+  <link rel="stylesheet" href="../../build/components/pdf_viewer.css">
+  <style>
+    .pdf-viewer-container {
+      width: 100%;
+      height: 80vh;
+      border: 1px solid #ccc;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <h1>PDF.js Vue3 Viewer 示例</h1>
+    <div v-if="loading">正在加载PDF.js...</div>
+    <div v-else-if="error">{{ error }}</div>
+    <div v-else class="pdf-viewer-container" ref="viewerContainer"></div>
+  </div>
+
+  <script type="module">
+    const { createApp, ref, onMounted } = Vue;
+    
+    const app = createApp({
+      setup() {
+        const loading = ref(true);
+        const error = ref(null);
+        const viewerContainer = ref(null);
+        
+        let pdfViewer = null;
+        let eventBus = null;
+        
+        onMounted(async () => {
+          try {
+            // 导入PDF.js库
+            const pdfjsLib = await import('../../build/generic/build/pdf.mjs');
+            const pdfjsViewer = await import('../../build/components/pdf_viewer.mjs');
+            
+            // 设置worker路径
+            pdfjsLib.GlobalWorkerOptions.workerSrc = '../../build/generic/build/pdf.worker.mjs';
+            
+            // 创建事件总线
+            eventBus = new pdfjsViewer.EventBus();
+            
+            // 创建PDF查看器
+            pdfViewer = new pdfjsViewer.PDFViewer({
+              container: viewerContainer.value,
+              eventBus: eventBus
+            });
+            
+            // 加载PDF文档
+            const loadingTask = pdfjsLib.getDocument('./helloworld.pdf');
+            const pdfDocument = await loadingTask.promise;
+            
+            // 设置文档到查看器
+            pdfViewer.setDocument(pdfDocument);
+            
+            loading.value = false;
+          } catch (err) {
+            console.error('加载PDF失败:', err);
+            error.value = '加载PDF失败: ' + err.message;
+            loading.value = false;
+          }
+        });
+        
+        return {
+          loading,
+          error,
+          viewerContainer
+        };
+      }
+    });
+    
+    app.mount('#app');
+  </script>
+</body>
+</html>
